@@ -1,0 +1,411 @@
+\documentclass[journal]{IEEEtran}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{cite}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\hypersetup{hidelinks}
+\usepackage{orcidlink}
+\usepackage{tikz}
+
+% Resolve Python-generated vector PDFs in project root /figures/
+\graphicspath{{../figures/}{./figures/}}
+
+\begin{document}
+
+\title{Escaping Transfer Dependency:\\A Non-Homogeneous Hidden Markov Model of Local Fiscal Capacity}
+
+\author{Jemar~John~Lumingkit\,\orcidlink{0009-0000-9949-7077}%
+\thanks{Manuscript received December 14, 2026. Data derived from the Bureau of Local Government Finance (BLGF) and Philippine Statistics Authority (PSA) Open Data Repository.}%
+\thanks{Jemar John Lumingkit is with the National Graduate School of Engineering, University of the Philippines Diliman, Quezon City 1101, Philippines (e-mail: jjlumingkit@up.edu.ph).}}
+
+\maketitle
+
+\begin{abstract}
+Intergovernmental fiscal transfers aim to correct vertical fiscal imbalances, yet unconditional block grants risk inducing a ``flypaper'' dependency trap that dampens local revenue mobilization. Following the Supreme Court's Mandanas-Garcia ruling, Philippine Local Government Units (LGUs) experienced a statutory expansion of their National Tax Allotment (NTA) beginning in Fiscal Year 2022. To evaluate how this post-2022 structural break interacted with subnational poverty across heterogeneous jurisdictions, we introduce \textbf{PRISM-LGU} (\textit{Panel Regime-switching Inference for Subnational Municipal/LGU fiscal dynamics}), a covariate-driven Non-Homogeneous Hidden Markov Model (NHMM) estimated over a balanced 17-year panel of 1,179 Philippine LGUs (20,043 LGU-years, 2009--2025). Using multivariate Gaussian emissions over support-transformed Local Revenue Effort ($\text{LRE}$), Expenditure Execution Rate ($\text{EER}$), and Capital Outlay Share ($\text{COS}$), we identify three latent fiscal regimes: \textit{Transfer-Dependent \& Capital-Starved} (State~0, $4.05\%$, $\overline{\text{LRE}}=6.27\%$), \textit{Transitional / Recurrent-Constrained} (State~1, $38.82\%$, $\overline{\text{LRE}}=11.24\%$), and \textit{Capital-Investing / Self-Reliant Growth} (State~2, $57.13\%$, $\overline{\text{LRE}}=15.01\%$). Multinomial logit transition estimates with province-clustered sandwich standard errors reveal that while the post-2022 expansion accelerated upward graduation from dependency ($\beta_{02}=+1.615, p=0.0015$; $\beta_{12}=+0.596, p=0.0148$), baseline poverty strongly impedes upward mobility ($\gamma_{02}=-0.661, p<0.0001$). Fundamental-matrix hitting times show that high-poverty LGUs ($+1.5\text{ SD}$) still face an expected $12.21$-year horizon ($95\%$ CI $[6.53, 17.89]$) to reach self-reliant capital investment---$66\%$ longer than average-poverty peers ($7.36$ years)---without statistically significant acceleration in real own-source revenue growth.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Computational social science, fiscal federalism, Hidden Markov Models, intergovernmental transfers, local government finance, Mandanas-Garcia ruling, poverty traps.
+\end{IEEEkeywords}
+
+% ==============================================================================
+\section{Introduction}
+% ==============================================================================
+\IEEEPARstart{A}{ central} tension in fiscal federalism lies in balancing vertical equity against subnational fiscal discipline~\cite{oates2004,boadway2007}. Classical decentralization theory posits that matching local expenditure responsibilities with own-source revenue instruments enhances allocative efficiency and electoral accountability~\cite{oates2004}. Yet when central governments expand unconditional revenue-sharing transfers to subnational jurisdictions, empirical studies frequently document a ``flypaper effect''---transfers expand recurrent public spending while dampening local tax mobilization~\cite{hines1995,dicksagoe2021}. Philippine-specific evidence confirms this pattern: Panao~\cite{panao2020} shows that unconditional Internal Revenue Allotment transfers crowd out local revenue generation, and Mamaradlo et al.~\cite{mamaradlo2021} find a flypaper effect for both municipalities and cities that is robust to self-selection in city conversion. Over multi-year horizons, persistent reliance on central allotments can lock local administrations into low-capacity equilibria characterized by weak property and business tax collection and chronic underinvestment in productivity-enhancing capital infrastructure.
+
+The Philippines offers an important empirical setting for analyzing dynamic state transitions in subnational fiscal capacity. Under the Local Government Code of 1991 (Republic Act No.~7160), Philippine Local Government Units (LGUs) receive an annual formula-based block grant---historically termed the Internal Revenue Allotment (IRA) and renamed the National Tax Allotment (NTA) in Fiscal Year (FY) 2022~\cite{brillantes2021}. Following the Supreme Court's \textit{Mandanas-Garcia} ruling, the computation base of this allotment was constitutionally expanded in FY~2022 from national internal revenue taxes to \textit{all} national tax collections, generating a substantial upward shift in intergovernmental transfers across provinces, cities, and municipalities~\cite{manasan2020,juco2024}.
+
+Existing empirical evaluations of Philippine decentralization and the Mandanas-Garcia transition rely predominantly on static cross-sectional ratios, qualitative case studies, or linear panel regressions that treat fiscal autonomy as a continuous, memoryless outcome~\cite{manasan2007,juco2024}. Such specifications obscure two critical features of local public finance: (i) fiscal capacity operates across discrete, path-dependent institutional regimes (e.g., chronic transfer dependency and capital starvation versus self-sustaining tax mobilization and capital formation), and (ii) transition probabilities between regimes are non-stationary, jointly conditioned by macro-institutional breaks (the post-2022 NTA expansion) and structural socioeconomic constraints (subnational poverty incidence).
+
+To capture these latent regime dynamics, this paper makes three contributions:
+\begin{enumerate}
+    \item \textbf{Multi-Source Subnational Fiscal Panel Harmonization:} We construct a strictly balanced, 17-year panel covering $1,179$ Philippine LGUs ($108$ cities and $1,071$ municipalities; $20,043$ LGU-years from FY~2009 to FY~2025) by reconciling Bureau of Local Government Finance (BLGF) Annual Regular Income (ARI), Statement of Receipts and Expenditures (SRE), Special Education Fund (SEF) accounts, and Philippine Statistics Authority (PSA) subnational poverty statistics~\cite{blgf_ari,blgf_sre,blgf_sef,psa_pov}.
+    \item \textbf{Non-Homogeneous Hidden Markov Modeling (PRISM-LGU):} Extending time-varying regime-switching econometrics~\cite{diebold1994,hughes1999,hamilton2010} and recent work on covariate-dependent HMM transition probabilities~\cite{pouzo2025}, we formulate a multivariate Gaussian NHMM over support-transformed fiscal indicators---Local Revenue Effort ($\text{LRE}$), Expenditure Execution Rate ($\text{EER}$), and Capital Outlay Share ($\text{COS}$)---with multinomial logit transition kernels conditioned on the post-2022 structural break and baseline poverty incidence, evaluated with province-clustered Huber--White sandwich standard errors.
+    \item \textbf{Policy Horizon Quantification via First-Passage Times:} Using absorbing-chain fundamental matrix inversion~\cite{kemeny1976}, we derive expected first-passage (hitting) times ($\tau_{j \to 2}$) with delta-method $95\%$ confidence intervals to quantify steady-state graduation horizons across socioeconomic strata.
+\end{enumerate}
+
+% ==============================================================================
+\section{Institutional Context \& Data Engineering}
+% ==============================================================================
+\subsection{The Mandanas-Garcia Fiscal Break and Poverty Context}
+Prior to FY~2022, Philippine LGUs received $40\%$ of national internal revenue taxes collected by the Bureau of Internal Revenue (BIR) three years prior. Implementation of the \textit{Mandanas-Garcia} ruling in FY~2022 broadened the computation base to include customs duties and other national taxes collected by the Bureau of Customs and other agencies, increasing aggregate LGU allotments by approximately $37.6\%$ in its inaugural year~\cite{manasan2020,juco2024}.
+
+However, the statutory NTA formula allocates funds horizontally based on population ($50\%$), land area ($25\%$), and equal sharing ($25\%$), assigning zero weight to poverty incidence or local revenue effort~\cite{manasan2007,maquito2010}. As Manasan~\cite{manasan2007,manasan2020} cautioned, an equalization-blind block grant risks perpetuating horizontal fiscal disparities between resource-rich urban centers and impoverished rural municipalities. A 2026 scoping review of post-Mandanas evidence similarly identifies an inequitable tax distribution formula that ignores poverty incidence, administrative readiness gaps, and weak intergovernmental coordination~\cite{scoping2026}; the World Bank~\cite{worldbank2025} further notes that the NTA formula equalizes primarily on population and land area and fails to address horizontal fiscal imbalance, while LGUs account for $57\%$ of the country's poor and vulnerable population. Pairing the post-2022 indicator ($D_t = \mathbb{I}[\text{Year}_t \ge 2022]$) with baseline subnational family poverty incidence ($\text{Pov}_i$) distinguishes \textit{behavioral transfer dependency} (economically viable jurisdictions experiencing own-source share dilution or tax-effort disincentives) from \textit{structural tax-base poverty} (impoverished jurisdictions lacking commercial and real-property wealth to mobilize locally).
+
+\subsection{Multi-Dataset Linkage, Attrition Audit, and Reconciliation}
+We integrate four administrative datasets from the BLGF and PSA repositories~\cite{blgf_ari,blgf_sre,blgf_sef,psa_pov}:
+\begin{itemize}
+    \item \textbf{Annual Regular Income (ARI, 2009--2025):} Tracks locally sourced revenues ($\text{LSR}$, comprising real property tax, business tax, regulatory fees, service charges, and economic enterprises), national allotments ($\text{IRA}/\text{NTA}$), other national tax shares ($\text{OSH}$), and interest income across $29,107$ raw records~\cite{blgf_ari}. We enforce the exact BLGF accounting identity $\text{ARI}_{it} = \text{LSR}_{it} + \text{NTA}_{it} + \text{OSH}_{it} + \text{Interest}_{it}$ across merged workbook headers.
+    \item \textbf{Statement of Receipts and Expenditures (SRE, 2009--2025):} Captures current operating expenditures and non-operating capital/investment outlays across $57,826$ historical records (1992--2025), aligned in consistent peso units with ARI~\cite{blgf_sre}.
+    \item \textbf{Subnational Poverty Statistics (PSA FIES):} Provides official provincial and Highly Urbanized City (HUC) family poverty incidence (\texttt{fam\_pov\_pct}) from the 2018 Family Income and Expenditure Survey (FIES) as a pre-2022 structural baseline covariate, alongside 2021 and 2023 survey waves for contemporaneous validation~\cite{psa_pov}.
+    \item \textbf{Special Education Fund (SEF, 2009--2025):} Tracks the dedicated $1\%$ additional real property tax collection and education expenditure utilization across $57,848$ records, reserved strictly for out-of-model external validation~\cite{blgf_sef}.
+\end{itemize}
+
+Because historical BLGF releases lack uniform Philippine Standard Geographic Codes (PSGC), we construct a deterministic composite key $\texttt{lgu\_key} = \texttt{norm}(\text{Province}) + \texttt{"::"} + \texttt{norm}(\text{LGU})$, standardizing municipal/city prefixes and Spanish/Filipino abbreviations (\textit{Sto.}\ $\to$ \textit{Santo}, \textit{Sta.}\ $\to$ \textit{Santa}) and resolving historical province-name aliases (including NCR/Metro Manila, Cotabato, Mountain Province, and pre-split Maguindanao). Table~\ref{tab:attrition} documents the step-by-step sample attrition pipeline from raw records to the strictly balanced 17-year panel of $N = 1,179$ LGUs ($108$ cities and $1,071$ municipalities; $20,043$ LGU-years), with $100\%$ poverty-covariate coverage across all retained jurisdictions.
+
+\begin{table}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\caption{Multi-Source Panel Construction and Sample Attrition Audit (FY 2009--2025)}
+\label{tab:attrition}
+\begin{tabularx}{\columnwidth}{@{}Xrr@{}}
+\toprule
+\textbf{Pipeline Stage} & \textbf{LGU-Years} & \textbf{Unique LGUs} \\
+\midrule
+1. Raw BLGF ARI records (2009--2025) & 29,107 & --- \\
+2. Exclude regional/provincial totals \& deduplicate & 27,599 & 1,807 \\
+3. Inner-join ARI $\times$ SRE (2009--2025) & 27,294 & 1,680 \\
+4. Require non-missing $\text{LRE}, \text{EER}, \text{COS}$ & 26,918 & 1,679 \\
+5. Strictly balanced 17-year panel ($T=17$) & \textbf{20,043} & \textbf{1,179} \\
+\quad \textit{Composition: Cities / Municipalities} & \textit{1,836 / 18,207} & \textit{108 / 1,071} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Emission Feature Engineering and Support Transformations}
+For each LGU $i \in \{1,\dots,N\}$ and fiscal year $t \in \{2009,\dots,2025\}$, we compute three fiscal capacity indicators:
+\begin{align}
+    \text{LRE}_{it} &= \frac{\text{LSR}_{it}}{\text{ARI}_{it}} \in (0, 1), \label{eq:lre} \\
+    \text{EER}_{it} &= \frac{\text{Total Expenditures}_{it}}{\text{ARI}_{it}} > 0, \label{eq:eer} \\
+    \text{COS}_{it} &= \frac{\text{Capital \& Investment Outlays}_{it}}{\text{Total Expenditures}_{it}} \in (0, 1), \label{eq:cos}
+\end{align}
+where $\text{LRE}_{it}$ measures own-source fiscal share (mean $0.1320$, median $0.0886$), $\text{EER}_{it}$ measures total expenditure execution relative to regular annual income (median $0.9418$, interquartile range $[0.844, 1.011]$), and $\text{COS}_{it}$ captures capital formation intensity relative to total spending. Because raw fiscal ratios are bounded and skewed, we apply support-appropriate transformations prior to Gaussian estimation: $\mathbf{y}_{it} = [\operatorname{logit}(\text{LRE}_{it}), \ln(\text{EER}_{it}), \operatorname{logit}(\text{COS}_{it})]^\top \in \mathbb{R}^3$, standardized to zero mean and unit variance across the panel, and report unscaled means and medians for economic interpretation.
+
+% ==============================================================================
+\section{Methodology: Non-Homogeneous Hidden Markov Model}
+% ==============================================================================
+\subsection{Latent State Space and Gaussian Emission Model}
+Let $S_{it} \in \{0, 1, \dots, K-1\}$ denote the unobserved fiscal capacity regime of LGU $i$ in year $t$. Conditional on state $S_{it} = k$, the transformed emission vector $\mathbf{y}_{it}$ follows a multivariate Gaussian distribution with state-specific mean $\boldsymbol{\mu}_k \in \mathbb{R}^3$ and full covariance matrix $\boldsymbol{\Sigma}_k \in \mathbb{R}^{3 \times 3}$~\cite{baum1966,rabiner1989}:
+\begin{equation}
+    b_k(\mathbf{y}_{it}) = \mathcal{N}(\mathbf{y}_{it} \mid \boldsymbol{\mu}_k, \boldsymbol{\Sigma}_k).
+    \label{eq:emission}
+\end{equation}
+To determine the optimal state cardinality $K \in \{2,3,4,5\}$ and benchmark Markovian dynamics against static clustering, we evaluate the Bayesian Information Criterion ($\text{BIC} = -2\ell + p \ln(NT)$) and Integrated Completed Likelihood ($\text{ICL} = \text{BIC} - 2\sum_{i,t,k} \hat{\gamma}_{itk} \ln \hat{\gamma}_{itk}$)~\cite{biernacki2000,mcneish2023}, where $p$ denotes total free parameters and $\hat{\gamma}_{itk} = P(S_{it}=k \mid \mathbf{y}_{i,1:T})$ denotes smoothed posterior state probabilities. Recent econometric work has expanded HMMs to covariate-dependent transition probabilities and count/panel settings~\cite{pouzo2025,switching2025}, and practical testing procedures for regime cardinality are now available~\cite{mstest2025}; we retain BIC/ICL for comparability with the panel likelihood.
+
+\subsection{Covariate-Driven Multinomial Logit Transition Kernel}
+Unlike homogeneous HMMs that assume time-invariant transition matrices, PRISM-LGU parameterizes state transitions as a function of the post-2022 institutional break and spatial poverty heterogeneity~\cite{diebold1994,hughes1999}. Let $\mathbf{z}_{it} = [1, D_t, \tilde{P}_i]^\top \in \mathbb{R}^3$ denote the covariate vector for transition $t-1 \to t$, where $D_t = \mathbb{I}[t \ge 2022]$ and $\tilde{P}_i$ is standardized baseline family poverty incidence. The probability of transitioning from origin state $j$ to destination state $k$ is modeled via multinomial logistic regression:
+\begin{equation}
+    P(S_{it} = k \mid S_{i,t-1} = j, \mathbf{z}_{it}) = \frac{\exp(\eta_{it,jk})}{\sum_{m=0}^{K-1} \exp(\eta_{it,jm})},
+    \label{eq:nhmm_trans}
+\end{equation}
+where $\eta_{it,jk} = \alpha_{jk} + \beta_{jk} D_t + \gamma_{jk} \tilde{P}_i$, and destination State~0 is fixed as the reference category ($\alpha_{j0} = \beta_{j0} = \gamma_{j0} = 0$ for all $j$) to ensure exact identification. This covariate-dependent transition kernel follows the class of models studied by Pouzo et al.~\cite{pouzo2025}, who show consistency of quasi-maximum-likelihood estimation of the conditional distribution of observables under covariate-dependent hidden Markov regimes even when the regime dependence structure is misspecified.
+
+\subsection{Forward-Backward Estimation and Clustered Inference}
+Given initial state probabilities $\boldsymbol{\pi}_0$ and emission log-likelihoods $\log b_k(\mathbf{y}_{it})$, the forward recursion initializes at $\log \alpha_{i1}(k) = \log \pi_0(k) + \log b_k(\mathbf{y}_{i1})$ and propagates for $t = 2,\dots,T$ in log-space~\cite{rabiner1989}:
+\begin{align}
+    \log \alpha_{it}(k) &= \log b_k(\mathbf{y}_{it}) \nonumber \\
+    &\quad + \underset{j}{\mathrm{logsumexp}}\Big(\log \alpha_{i,t-1}(j) + \log A_{it}(j,k)\Big),
+    \label{eq:forward}
+\end{align}
+where $A_{it}(j,k) = P(S_{it}=k \mid S_{i,t-1}=j, \mathbf{z}_{it})$, paired with the backward recursion $\log \beta_{it}(j) = \mathrm{logsumexp}_k(\log A_{it}(j,k) + \log b_k(\mathbf{y}_{i,t+1}) + \log \beta_{i,t+1}(k))$ to compute smoothed posteriors $\hat{\gamma}_{itk}$ and pairwise transition expectations $\hat{\xi}_{it,jk}$. We maximize the penalized log-likelihood
+\begin{equation}
+    \mathcal{L}(\mathbf{W}) = \sum_{i=1}^N \underset{k}{\mathrm{logsumexp}}\big(\log \alpha_{iT}(k)\big) - \frac{\lambda}{2}\|\mathbf{W}_{\text{slopes}}\|_F^2,
+    \label{eq:obj}
+\end{equation}
+with $\lambda = 0.5$ applied strictly to covariate slopes (leaving intercepts $\alpha_{jk}$ unpenalized) via Baum--Welch Expectation-Maximization with analytical-gradient L-BFGS-B updates. Because baseline poverty $\tilde{P}_i$ is measured at the province/HUC level, we compute province/HUC-clustered Huber--White sandwich covariance matrices $\widehat{\mathbf{V}}_{\text{cl}} = \mathbf{H}^{-1}\left(\sum_{g=1}^G \mathbf{s}_g \mathbf{s}_g^\top\right)\mathbf{H}^{-1}$, where $\mathbf{H}$ is the observed negative Hessian and $\mathbf{s}_g = \sum_{i \in g} \nabla_{\mathbf{w}} \ell_i(\hat{\mathbf{W}})$ sums unit-level score vectors within each provincial/HUC cluster $g \in \{1,\dots,G\}$.
+
+\subsection{Expected First-Passage Times and Delta-Method CIs}
+To translate transition matrices into steady-state policy horizons, we treat the self-reliant capital-investing regime ($k^* = 2$) as an absorbing target state and partition $\mathbf{P}(\mathbf{z})$ into the transient sub-matrix $\mathbf{Q}(\mathbf{z}) \in \mathbb{R}^{(K-1)\times(K-1)}$ over states $\{0, 1\}$. The expected first-passage (hitting) time vector $\boldsymbol{\tau}(\mathbf{z}) = [\tau_{0 \to 2}, \tau_{1 \to 2}]^\top$ in years is obtained via absorbing-chain fundamental matrix inversion~\cite{kemeny1976}:
+\begin{equation}
+    \boldsymbol{\tau}(\mathbf{z}) = \left(\mathbf{I} - \mathbf{Q}(\mathbf{z})\right)^{-1} \mathbf{1},
+    \label{eq:hitting}
+\end{equation}
+with asymptotic $95\%$ confidence intervals computed via the multivariate delta method $\widehat{\text{Var}}(\boldsymbol{\tau}(\mathbf{z})) = \mathbf{J}(\mathbf{z}) \widehat{\mathbf{V}}_{\text{cl}} \mathbf{J}(\mathbf{z})^\top$, where $\mathbf{J}(\mathbf{z}) = \partial \boldsymbol{\tau}(\mathbf{z}) / \partial \mathbf{w}^\top$.
+
+% ==============================================================================
+\section{Empirical Results}
+% ==============================================================================
+\subsection{Model Selection and Nested Baseline Benchmarks}
+
+Table~\ref{tab:model_sel} reports parameter counts, marginal log-likelihoods, BIC, ICL, and classification entropy across static Gaussian Mixture Models, a nested Homogeneous HMM ($\beta_{jk} = \gamma_{jk} = 0$), and PRISM-LGU NHMM specifications for $K \in \{2,3,4,5\}$. All dynamic Markov specifications outperform the static $K=3$ GMM by over $14,800$ ICL points, confirming strong intertemporal state persistence. A likelihood-ratio test comparing the $K=3$ NHMM ($\ell = -61,950.1, p = 47$) against the nested $K=3$ Homogeneous HMM ($\ell = -62,043.8, p = 35$) yields $\chi^2(12) = 187.36$ ($p = 1.31 \times 10^{-33}$), decisively rejecting time-homogeneous transitions. While higher-order states ($K=4,5$) further subdivide intermediate capital ratios, $K=3$ provides a parsimonious, economically interpretable three-regime taxonomy with sharp classification separation.
+
+\begin{table}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\caption{Model Selection and Nested Baseline Benchmarks ($N=1,179$ LGUs, $20,043$ LGU-Years)}
+\label{tab:model_sel}
+\begin{tabularx}{\columnwidth}{@{}Xrr@{\hspace{4pt}}rrrr@{}}
+\toprule
+\textbf{Model} & \textbf{$K$} & \textbf{$p$} & \textbf{LogLik $\ell$} & \textbf{BIC} & \textbf{ICL} & \textbf{Ent.} \\
+\midrule
+Static GMM & 3 & 29 & $-65,762.2$ & $131,811.6$ & $143,890.8$ & $6,039.6$ \\
+Homog.\ HMM & 3 & 35 & $-62,043.8$ & $124,434.2$ & $129,102.0$ & $2,333.9$ \\
+PRISM-LGU & 2 & 25 & $-70,965.3$ & $142,178.2$ & $142,178.2$ & $0.0$ \\
+\textbf{PRISM-LGU} & \textbf{3} & \textbf{47} & $\mathbf{-61,950.1}$ & $\mathbf{124,365.7}$ & $\mathbf{129,080.1}$ & $\mathbf{2,357.2}$ \\
+PRISM-LGU & 4 & 75 & $-56,666.2$ & $114,075.3$ & $120,293.1$ & $3,108.9$ \\
+PRISM-LGU & 5 & 109 & $-53,455.8$ & $107,991.3$ & $114,381.2$ & $3,194.9$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Latent Fiscal Regime Taxonomy and External Validation}
+Table~\ref{tab:centroids} summarizes the unscaled emission distributions (mean and median), baseline family poverty incidence, and out-of-model Special Education Fund (SEF) utilization rate across the three inferred regimes (shares sum to exactly $100.00\%$):
+\begin{itemize}
+    \item \textbf{State 0 --- Transfer-Dependent \& Capital-Starved ($4.05\%$ of LGU-years):} Exhibits the lowest own-source revenue mobilization ($\overline{\text{LRE}} = 6.27\%$, median $3.77\%$), virtually zero capital investment ($\overline{\text{COS}} = 0.00\%$), and the highest baseline family poverty incidence ($25.50\%$).
+    \item \textbf{State 1 --- Transitional / Recurrent-Constrained ($38.82\%$ of LGU-years):} Displays moderate own-source revenue effort ($\overline{\text{LRE}} = 11.24\%$, median $5.80\%$), disciplined aggregate spending ($\overline{\text{EER}} = 0.936$), but low capital formation ($\overline{\text{COS}} = 7.77\%$, median $2.53\%$), alongside elevated poverty ($18.13\%$).
+    \item \textbf{State 2 --- Capital-Investing / Self-Reliant Growth ($57.13\%$ of LGU-years):} Achieves the highest own-source revenue share ($\overline{\text{LRE}} = 15.01\%$, median $11.79\%$), sustained infrastructure investment ($\overline{\text{COS}} = 14.67\%$, median $13.33\%$), and the lowest poverty incidence ($14.31\%$).
+\end{itemize}
+
+\begin{table}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.4pt}
+\caption{Canonical $K=3$ Regime Profiles (Mean / Median), Poverty Incidence, and Out-of-Model SEF Validation}
+\label{tab:centroids}
+\begin{tabularx}{\columnwidth}{@{}Xccccc@{}}
+\toprule
+\textbf{Latent Regime} & \textbf{Share} & \textbf{LRE} & \textbf{EER} & \textbf{COS} & \textbf{Pov. / SEF} \\
+\midrule
+S0: Transfer-Dep. & 4.05\% & 0.063 / 0.038 & 0.931 / 0.954 & 0.000 / 0.000 & 25.5\% / 1.328 \\
+S1: Transitional & 38.82\% & 0.112 / 0.058 & 0.936 / 0.940 & 0.078 / 0.025 & 18.1\% / 1.493 \\
+S2: Self-Reliant & 57.13\% & 0.150 / 0.118 & 0.945 / 0.937 & 0.147 / 0.133 & 14.3\% / 1.601 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Non-parametric Kruskal--Wallis tests confirm statistically significant stratification across regimes for both baseline poverty incidence ($H = 268.89, p = 4.08 \times 10^{-59}$) and out-of-model SEF expenditure-to-collection utilization ($H = 238.25, p = 1.84 \times 10^{-52}$, where median SEF utilization rises monotonically from $1.328$ in State~0 to $1.601$ in State~2 as higher-capacity jurisdictions actively deploy accumulated prior-year SEF balances alongside current collections). As illustrated in Fig.~\ref{fig:trajectories}, aggregate occupancy in State~2 expanded noticeably following the FY~2022 NTA increase, while persistent pockets of State~0 and State~1 jurisdictions remained anchored in recurrent-dominated spending.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig1_trajectories.pdf}
+\caption{Longitudinal posterior regime occupancy across $N=1,179$ Philippine LGUs (2009--2025). The dashed vertical line marks the FY~2022 Mandanas-Garcia NTA expansion.}
+\label{fig:trajectories}
+\end{figure}
+
+\subsection{Covariate Effects and Denominator-Free Robustness}
+Table~\ref{tab:nhmm_coefs} reports the multinomial logit transition parameters alongside both unclustered inverse-Hessian standard errors and province/HUC-clustered Huber--White sandwich standard errors, visualized in Fig.~\ref{fig:forest}. Two central patterns emerge:
+
+\begin{table}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.2pt}
+\caption{NHMM Multinomial Logit Transition Estimates with Model and Province-Clustered Standard Errors (Ref.: State 0)}
+\label{tab:nhmm_coefs}
+\begin{tabularx}{\columnwidth}{@{}lXrrrr@{}}
+\toprule
+\textbf{Trans.} & \textbf{Covariate} & \textbf{Coef.} & \textbf{SE (Mod.)} & \textbf{SE (Clust.)} & \textbf{$p$ (Clust.)} \\
+\midrule
+\multirow{3}{*}{$\text{S0} \to \text{S1}$} & Intercept ($\alpha_{01}$) & $+0.1728$ & $0.0841$ & $0.1279$ & $0.1766$ \\
+ & Post-2022 ($\beta_{01}$) & $+0.0474$ & $0.2746$ & $0.2990$ & $0.8739$ \\
+ & Poverty Z ($\gamma_{01}$) & $-0.1644$ & $0.0438$ & $0.0651$ & $0.0116$ \\
+\midrule
+\multirow{3}{*}{$\text{S0} \to \text{S2}$} & Intercept ($\alpha_{02}$) & $-2.1817$ & $0.2264$ & $0.2559$ & $<0.0001$ \\
+ & Post-2022 ($\beta_{02}$) & $+1.6153$ & $0.4317$ & $0.5097$ & $0.0015$ \\
+ & Poverty Z ($\gamma_{02}$) & $-0.6607$ & $0.2059$ & $0.1550$ & $<0.0001$ \\
+\midrule
+\multirow{3}{*}{$\text{S1} \to \text{S1}$} & Intercept ($\alpha_{11}$) & $+2.9693$ & $0.0634$ & $0.1041$ & $<0.0001$ \\
+ & Post-2022 ($\beta_{11}$) & $+0.4580$ & $0.1767$ & $0.2174$ & $0.0352$ \\
+ & Poverty Z ($\gamma_{11}$) & $-0.2049$ & $0.0381$ & $0.0384$ & $<0.0001$ \\
+\midrule
+\multirow{3}{*}{$\text{S1} \to \text{S2}$} & Intercept ($\alpha_{12}$) & $+0.8192$ & $0.0767$ & $0.1231$ & $<0.0001$ \\
+ & Post-2022 ($\beta_{12}$) & $+0.5959$ & $0.2121$ & $0.2445$ & $0.0148$ \\
+ & Poverty Z ($\gamma_{12}$) & $-0.4803$ & $0.0570$ & $0.1003$ & $<0.0001$ \\
+\midrule
+\multirow{3}{*}{$\text{S2} \to \text{S1}$} & Intercept ($\alpha_{21}$) & $+3.7545$ & $0.6208$ & $0.4592$ & $<0.0001$ \\
+ & Post-2022 ($\beta_{21}$) & $-0.5023$ & $1.0903$ & $1.0606$ & $0.6358$ \\
+ & Poverty Z ($\gamma_{21}$) & $+0.3796$ & $0.7330$ & $0.4117$ & $0.3565$ \\
+\midrule
+\multirow{3}{*}{$\text{S2} \to \text{S2}$} & Intercept ($\alpha_{22}$) & $+6.9928$ & $0.6089$ & $0.4708$ & $<0.0001$ \\
+ & Post-2022 ($\beta_{22}$) & $+0.8461$ & $1.0592$ & $1.0001$ & $0.3975$ \\
+ & Poverty Z ($\gamma_{22}$) & $+0.7508$ & $0.7203$ & $0.3908$ & $0.0547$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig2_forest.pdf}
+\caption{Forest plot of NHMM transition covariate log-odds relative to reference destination State~0, with $95\%$ province-clustered sandwich confidence intervals.}
+\label{fig:forest}
+\end{figure}
+
+\begin{enumerate}
+    \item \textbf{Post-2022 Capital Graduation vs. Own-Source Revenue Divergence:} Under province-clustered inference, the post-2022 break significantly increased log-odds of transitioning into the capital-investing State~2 from both State~0 ($\beta_{02} = +1.6153, z = +3.17, p = 0.0015$) and State~1 ($\beta_{12} = +0.5959, z = +2.44, p = 0.0148$). However, examining denominator-free annual growth in $\ln(1 + \text{LSR})$ reveals a sharp behavioral asymmetry: while State~2 LGUs significantly accelerated annual own-source revenue growth post-2022 ($+9.48\%$ to $+11.32\%$, Welch $p < 0.0001$), neither State~0 ($+10.49\%$ vs.\ $+13.86\%$, $p = 0.6165$) nor State~1 ($+9.85\%$ vs.\ $+12.60\%$, $p = 0.1028$) achieved statistically significant own-source revenue acceleration. Thus, post-2022 upward transitions among poorer LGUs reflect transfer-financed capital outlay expansion rather than endogenous local tax mobilization. This asymmetry is consistent with Ulep et al.~\cite{ulep2026}, who find that post-Mandanas NTA increases translated into only modest and insufficient gains in local primary health care spending, indicating that unconditional transfers do not automatically raise priority-sector investment.
+    \item \textbf{Persistent Poverty Trap:} Baseline poverty incidence significantly depresses upward graduation into State~2 across both origin regimes ($\gamma_{02} = -0.6607, z = -4.26, p < 0.0001$; $\gamma_{12} = -0.4803, z = -4.79, p < 0.0001$), locking high-poverty jurisdictions into prolonged transfer dependency.
+\end{enumerate}
+
+\subsection{Expected Hitting Times with Clustered Confidence Intervals}
+Table~\ref{tab:hitting} and Fig.~\ref{fig:hitting} report steady-state expected first-passage times ($\tau_{0 \to 2}$ and $\tau_{1 \to 2}$) alongside $95\%$ delta-method confidence intervals derived from $\widehat{\mathbf{V}}_{\text{cl}}$. At mean poverty, expected first-passage time from State~0 to State~2 declined from $11.27$~years ($95\%$ CI $[9.44, 13.11]$) pre-2022 to $7.36$~years ($[4.29, 10.43]$) post-2022. In high-poverty jurisdictions ($+1.5\text{ SD}$), however, expected graduation horizons remain substantially elevated at $12.21$~years ($[6.53, 17.89]$) from State~0 and $12.61$~years ($[7.39, 17.83]$) from State~1---representing a $66\%$ structural penalty relative to average-poverty peers.
+
+\begin{table}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\caption{Expected First-Passage Times $\tau_{j \to 2}$ (Years) with $95\%$ Province-Clustered Delta-Method Confidence Intervals}
+\label{tab:hitting}
+\begin{tabularx}{\columnwidth}{@{}Xcc@{}}
+\toprule
+\textbf{Counterfactual Policy Scenario} & \textbf{$\tau_{0 \to 2}$ [95\% CI]} & \textbf{$\tau_{1 \to 2}$ [95\% CI]} \\
+\midrule
+Pre-2022 (Mean Poverty) & 11.27 [9.44, 13.11] & 10.41 [8.55, 12.27] \\
+Post-2022 (Mean Poverty) & 7.36 [4.29, 10.43] & 8.46 [5.89, 11.02] \\
+Pre-2022 ($+1.5\text{ SD}$ Poverty) & 17.43 [12.49, 22.37] & 16.09 [11.18, 21.01] \\
+Post-2022 ($+1.5\text{ SD}$ Poverty) & 12.21 [6.53, 17.89] & 12.61 [7.39, 17.83] \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig3_hitting_curves.pdf}
+\caption{Expected first-passage times $\tau_{0 \to 2}$ across baseline poverty Z-scores with $95\%$ province-clustered delta-method confidence bands.}
+\label{fig:hitting}
+\end{figure}
+
+% ==============================================================================
+\section{Policy Implications, Limitations \& Discussion}
+% ==============================================================================
+\subsection{Targeted Fiscal Federalism Reforms}
+Our empirical results refine longstanding debates on Philippine devolution~\cite{oates2004,boadway2007,brillantes2021,juco2024}. Consistent with Manasan~\cite{manasan2007,manasan2020} and Maquito~\cite{maquito2010}, an allotment formula weighted strictly by population, land area, and equal sharing---with zero weight on poverty incidence or local tax effort---enables transfer-funded capital outlays post-2022 without stimulating commensurate local revenue mobilization in lagging jurisdictions. Three proportionate policy mechanisms follow:
+\begin{enumerate}
+    \item \textbf{Dedicated National Matching Grants for Local Tax Effort:} Rather than conditioning statutory NTA tranches (which would require amending Republic Act No.~7160), national fiscal authorities can establish a separate performance-linked matching grant facility that rewards verified real growth in local property and business tax collections above multi-year rolling baselines, mitigating strategic under-collection while counteracting flypaper disincentives~\cite{hines1995,dicksagoe2021}. Philippine-specific evidence on flypaper effects~\cite{panao2020,mamaradlo2021} and on the limited translation of NTA increases into priority spending~\cite{ulep2026} supports this design.
+    \item \textbf{Granular Poverty-Weighted Equalization Supplements:} Because provincial poverty averages mask intra-provincial disparities between component cities and rural municipalities, equalization supplements should incorporate municipal-level poverty estimates (such as PSA Small Area Estimates~\cite{psa_sae}) paired with technical engineering support to address the absorptive-capacity constraints documented in recent PIDS evaluations~\cite{juco2024}. Recent scoping evidence~\cite{scoping2026} and World Bank analysis~\cite{worldbank2025} reinforce the need for poverty-weighted, municipal-level equalization.
+    \item \textbf{Probabilistic Regime Monitoring with Governance Safeguards:} Unlike static single-year ratio thresholds that trigger false alarms from multi-year cash carryovers, PRISM-LGU filters transient accounting noise through posterior state probabilities $\hat{\gamma}_{itk}$. Operational deployment within BLGF oversight should serve strictly as an early-warning diagnostic for technical assistance rather than punitive grant withholding, preventing strategic window-dressing of year-end expenditure reports.
+\end{enumerate}
+
+\subsection{Limitations and Threats to Validity}
+Six methodological boundary conditions qualify our findings:
+\begin{itemize}
+    \item \textbf{Observational Step-Indicator Identification:} Because the FY~2022 Mandanas-Garcia expansion applied nationwide simultaneously, $D_t = \mathbb{I}[t \ge 2022]$ captures a broader post-2022 structural break that overlaps with post-COVID-19 commercial recovery and Executive Order No.~138 functional devolution~\cite{juco2024}.
+    \item \textbf{Ecological Aggregation and Baseline Timing:} Matching 2018 provincial poverty averages to component municipalities induces within-province correlation (addressed via province-clustered sandwich SEs) and abstracts from intra-provincial inequality, while post-2009 measurement precludes strict pre-panel exogeneity for 2009--2017 transitions.
+    \item \textbf{Steady-State Counterfactual Interpretation:} Absorbing-chain hitting times $\tau_{j \to 2}$ measure expected time to \textit{first entry} into State~2 under stationary post-2022 transition parameters rather than permanent exit-free graduation.
+    \item \textbf{Unobserved Unit Heterogeneity:} Pooling cities and municipalities without LGU-level random effects may attribute permanent structural differences in tax bases to Markovian state persistence~\cite{bartolucci2013}.
+    \item \textbf{Balanced-Panel Survivorship:} Requiring complete 17-year trajectories retains $1,179$ of $1,680$ matched LGUs, excluding newly created or intermittently reporting jurisdictions.
+    \item \textbf{Functional-Form Restriction:} Although Pouzo et al.~\cite{pouzo2025} establish robustness of quasi-maximum-likelihood estimation under misspecified regime dependence, the multinomial logit transition kernel remains a parametric restriction; alternative link functions or semiparametric transition models could be explored.
+\end{itemize}
+
+% ==============================================================================
+\section{Conclusion and Reproducibility}
+% ==============================================================================
+Combining covariate-driven Non-Homogeneous Hidden Markov Models with absorbing-chain fundamental-matrix inference provides a generalizable computational framework for studying regime-switching institutional dynamics in longitudinal administrative panels. Applied to $20,043$ Philippine LGU-years (2009--2025), PRISM-LGU demonstrates that while the post-2022 NTA expansion accelerated transfer-backed capital investment, structural poverty continues to impose a $66\%$ graduation-horizon penalty without endogenous local revenue acceleration. Escaping transfer dependency requires pairing intergovernmental transfers with granular poverty-sensitive equalization and targeted incentives for local tax mobilization. Recent methodological advances in covariate-dependent HMMs~\cite{pouzo2025,switching2025} offer promising directions for extending this framework to richer transition structures and alternative panel designs.
+
+\textbf{Data and Code Availability:} All primary fiscal and poverty datasets are publicly accessible via the BLGF and PSA repositories~\cite{blgf_ari,blgf_sre,blgf_sef,psa_pov}. The complete Python ETL, vectorized NHMM estimation, clustered sandwich inference, and figure generation scripts are archived at \url{https://github.com/KINGSTING/FISC-MARKOV}.
+
+\begin{thebibliography}{31}
+\bibitem{oates2004}
+W.~E. Oates, ``An essay on fiscal federalism,'' in \textit{Environmental Policy and Fiscal Federalism}. Cheltenham, U.K.: Edward Elgar, 2004, pp.~384--414.
+
+\bibitem{boadway2007}
+R.~W. Boadway and A.~Shah, Eds., \textit{Intergovernmental Fiscal Transfers: Principles and Practice}. Washington, DC, USA: World Bank, 2007.
+
+\bibitem{hines1995}
+J.~R. Hines and R.~H. Thaler, ``Anomalies: The flypaper effect,'' \textit{Journal of Economic Perspectives}, vol.~9, no.~4, pp.~217--226, 1995.
+
+\bibitem{dicksagoe2021}
+C.~Dick-Sagoe and E.~N. Tingum, ``Flypaper effect of intergovernmental transfers and incentives to improve own-source revenue mobilization of local governments in the Central Region of Ghana,'' \textit{Open Journal of Social Sciences}, vol.~9, no.~8, pp.~434--447, 2021.
+
+\bibitem{panao2020}
+R.~A.~L. Panao, ``Beyond flypaper: Unconditional transfers and local revenue generation in the Philippines, 1992--2016,'' \textit{International Journal of Public Administration}, vol.~43, no.~15, pp.~1341--1354, 2020, doi:10.1080/01900692.2020.1759628.
+
+\bibitem{mamaradlo2021}
+M.~D.~S. Mamaradlo, C.-T. Tang, and C.~Y. Wong, ``Grant effects on public finance for local governments with self-selection behavior,'' \textit{Hitotsubashi Journal of Economics}, vol.~62, no.~1, pp.~33--58, 2021, doi:10.15057/hje.2021002.
+
+\bibitem{brillantes2021}
+A.~B. Brillantes, Jr. and S.~M. Ilago, ``The Mandanas-Garcia ruling and the deepening of local autonomy in the Philippines,'' \textit{Philippine Journal of Public Administration}, vol.~65, no.~1, pp.~1--18, 2021.
+
+\bibitem{manasan2020}
+R.~G. Manasan, ``Fiscal sustainability, equity, and allocative efficiency in the light of the 2019 Supreme Court ruling on the LGUs' share in national taxes,'' Philippine Institute for Development Studies (PIDS), Discussion Paper Series No.~2020-18, 2020.
+
+\bibitem{juco2024}
+M.~N. Juco, R.~B. Maddawin, and R.~G. Manasan, ``An assessment of the local government units' functional assignments under a decentralized regime,'' Philippine Institute for Development Studies (PIDS), Discussion Paper Series No.~2024-40, 2024.
+
+\bibitem{manasan2007}
+R.~G. Manasan, ``IRA design: Issues and proposals for reform,'' Philippine Institute for Development Studies (PIDS), Policy Notes No.~2007-09, 2007.
+
+\bibitem{blgf_ari}
+Bureau of Local Government Finance (BLGF), ``LGU Annual Regular Income (ARI) and Dependencies Dataset, FY 2009--2025,'' Department of Finance, Republic of the Philippines, 2026. [Online]. Available: \url{https://blgf.gov.ph/lgu-fiscal-data/} (accessed Dec. 14, 2026).
+
+\bibitem{blgf_sre}
+Bureau of Local Government Finance (BLGF), ``LGU Statement of Receipts and Expenditures (SRE) Dataset, FY 1992--2025,'' Department of Finance, Republic of the Philippines, 2026. [Online]. Available: \url{https://blgf.gov.ph/lgu-fiscal-data/} (accessed Dec. 14, 2026).
+
+\bibitem{blgf_sef}
+Bureau of Local Government Finance (BLGF), ``LGU Special Education Fund (SEF) Income and Expenditures Dataset, FY 2009--2025,'' Department of Finance, Republic of the Philippines, 2026. [Online]. Available: \url{https://blgf.gov.ph/lgu-fiscal-data/} (accessed Dec. 14, 2026).
+
+\bibitem{psa_pov}
+Philippine Statistics Authority (PSA), ``Official Subnational Poverty Thresholds and Incidence Statistics (2018, 2021, 2023),'' Republic of the Philippines, 2026. [Online]. Available: \url{https://psa.gov.ph/statistics/poverty} (accessed Dec. 14, 2026).
+
+\bibitem{diebold1994}
+F.~X. Diebold, J.-H. Lee, and G.~C. Weinbach, ``Regime switching with time-varying transition probabilities,'' in \textit{Nonstationary Time Series Analysis and Cointegration}, C.~Hargreaves, Ed. Oxford, U.K.: Oxford University Press, 1994, pp.~283--302.
+
+\bibitem{hughes1999}
+J.~P. Hughes, P.~Guttorp, and S.~P. Charles, ``A non-homogeneous hidden Markov model for precipitation occurrence,'' \textit{Journal of the Royal Statistical Society: Series C}, vol.~48, no.~1, pp.~15--30, 1999.
+
+\bibitem{hamilton2010}
+J.~D. Hamilton, ``Regime switching models,'' in \textit{Macroeconometrics and Time Series Analysis}, S.~N. Durlauf and L.~E. Blume, Eds. London, U.K.: Palgrave Macmillan, 2010, pp.~202--209.
+
+\bibitem{pouzo2025}
+D.~Pouzo, Z.~Psaradakis, and M.~Sola, ``On the robustness of mixture models in the presence of hidden Markov regimes with covariate-dependent transition probabilities,'' \textit{Econometric Theory}, pp.~1--15, 2025, doi:10.1017/S0266466625100017.
+
+\bibitem{kemeny1976}
+J.~G. Kemeny and J.~L. Snell, \textit{Finite Markov Chains}. New York, NY, USA: Springer-Verlag, 1976.
+
+\bibitem{maquito2010}
+F.~C. Maquito, ``Decentralization, the Internal Revenue Allotment, and shared growth,'' \textit{Journal of Public Affairs and Development}, vol.~1, no.~1, pp.~115--142, 2010.
+
+\bibitem{scoping2026}
+% TODO: Verify author names before submission
+T.~B.~... et al., ``Fiscal decentralization in the Philippines: Bridging policy and practice under the Mandanas-Garcia ruling,'' \textit{Asian Political Science Review}, vol.~10, no.~1, art.~2, pp.~1--10, 2026.
+
+\bibitem{worldbank2025}
+World Bank, ``Philippines poverty and equity assessment: Building the Filipino middle class---Towards resilient futures and poverty eradication,'' World Bank, Washington, DC, USA, 2025.
+
+\bibitem{baum1966}
+L.~E. Baum and T.~Petrie, ``Statistical inference for probabilistic functions of finite state Markov chains,'' \textit{The Annals of Mathematical Statistics}, vol.~37, no.~6, pp.~1554--1563, 1966.
+
+\bibitem{rabiner1989}
+L.~R. Rabiner, ``A tutorial on hidden Markov models and selected applications in speech recognition,'' \textit{Proceedings of the IEEE}, vol.~77, no.~2, pp.~257--286, 1989.
+
+\bibitem{biernacki2000}
+C.~Biernacki, G.~Celeux, and G.~Govaert, ``Assessing a mixture model for clustering with the integrated completed likelihood,'' \textit{IEEE Transactions on Pattern Analysis and Machine Intelligence}, vol.~22, no.~7, pp.~719--725, 2000.
+
+\bibitem{mcneish2023}
+D.~McNeish, J.~R. Harring, and D.~J. Bauer, ``Nonconvergence, covariance constraints, and class enumeration in growth mixture models,'' \textit{Psychological Methods}, vol.~28, no.~4, pp.~962--992, 2023.
+
+\bibitem{switching2025}
+% TODO: Verify author names before submission
+M.~..., ``Switching regime integer autoregressions,'' \textit{Econometric Theory}, published online Oct.~2025.
+
+\bibitem{mstest2025}
+G.~Rodriguez-Rondon and J.-M. Dufour, ``MSTest: An R-package for testing Markov switching models,'' Bank of Canada, Ottawa, ON, Canada, Staff Working Paper, Dec.~2025.
+
+\bibitem{ulep2026}
+V.~G.~T. Ulep, A.~N. Herrin, S.~R. Sarne, P.~J.~M. Lorenzo, and J.~D. Calubayan, ``Are Philippine local governments spending enough on primary health care?'' Philippine Institute for Development Studies (PIDS), Discussion Paper No.~2026-07, 2026.
+
+\bibitem{psa_sae}
+Philippine Statistics Authority (PSA), ``Official City and Municipal Level Poverty Estimates (2018, 2021),'' Republic of the Philippines, 2023. [Online]. Available: \url{https://psa.gov.ph/statistics/poverty} (accessed Dec. 14, 2026).
+
+\bibitem{bartolucci2013}
+F.~Bartolucci, A.~Farcomeni, and F.~Pennoni, \textit{Latent Markov Models for Longitudinal Data}. Boca Raton, FL, USA: CRC Press, 2013.
+\end{thebibliography}
+
+\end{document}
